@@ -48,7 +48,7 @@ class AverageHitsP(torch.nn.Module):
                 n_ecal_hits = (graphs_new.ndata["h"][batch_idx == i, 5] > 0).sum()
                 n_hcal_hits = (graphs_new.ndata["h"][batch_idx == i, 6] > 0).sum()
                 for _ in range(batch_num_nodes[i]):
-                    mask_ecal_only.append((n_ecal_hits / (n_hcal_hits + n_ecal_hits)).item())
+                    mask_ecal_only.append((n_ecal_hits / max(n_hcal_hits + n_ecal_hits, 1)).item())
         batch_idx = torch.tensor(batch_idx).to(graphs_new.device)
         if self.ecal_only:
             mask_ecal_only = torch.tensor(mask_ecal_only)  # round().int().bool().to(graphs_new.device)
@@ -60,12 +60,12 @@ class AverageHitsP(torch.nn.Module):
             hcal_hits = graphs_new.ndata["h"][:, 6] > 0
             E_hits[mask_ecal_only & (hcal_hits)] = 0
         weighted_avg_hits = scatter_sum(xyz_hits * E_hits.unsqueeze(1), batch_idx, dim=0)
-        E_total = scatter_sum(E_hits, batch_idx, dim=0)
+        E_total = torch.clamp(scatter_sum(E_hits, batch_idx, dim=0), min=1e-8)
         p_direction = weighted_avg_hits / E_total.unsqueeze(1)
-        p_tracks = torch.norm(p_direction, dim=1)
-        p_direction = p_direction / torch.norm(p_direction, dim=1).unsqueeze(1)
-        # if self.pos_regression:
-        return p_tracks, p_direction,  weighted_avg_hits / E_total.unsqueeze(1) * 3300 # Reference point
+        p_norm = torch.clamp(torch.norm(p_direction, dim=1, keepdim=True), min=1e-8)
+        p_tracks = p_norm.squeeze(1)
+        p_direction = p_direction / p_norm
+        return p_tracks, p_direction, weighted_avg_hits / E_total.unsqueeze(1) * 3300
         # return p_tracks
 
 
@@ -105,7 +105,7 @@ class PickPAtDCA(torch.nn.Module):
         xyz_hits = graphs_new.ndata["h"][:, :3]
         E_hits = graphs_new.ndata["h"][:, 8]
         weighted_avg_hits = scatter_sum(xyz_hits * E_hits.unsqueeze(1), batch_idx, dim=0)
-        E_total = scatter_sum(E_hits, batch_idx, dim=0)
+        E_total = torch.clamp(scatter_sum(E_hits, batch_idx, dim=0), min=1e-8)
         barycenters = weighted_avg_hits / E_total.unsqueeze(1)
         p_tracks = torch.norm(p_direction, dim=1)
         return p_tracks, p_direction, barycenters - p_xyz
@@ -127,5 +127,6 @@ class ECNetWrapperAvg(torch.nn.Module):
         :return:
         """
         _, p_pred, _ = self.AvgHits.predict(x_global_features, graphs_new)
-        p_pred = (p_pred / torch.norm(p_pred, dim=1).unsqueeze(1)).clone()
+        p_norm = torch.clamp(torch.norm(p_pred, dim=1, keepdim=True), min=1e-8)
+        p_pred = (p_pred / p_norm).clone()
         return None, p_pred, None, None

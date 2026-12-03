@@ -119,7 +119,8 @@ class NeutralEnergyCorrection(nn.Module):
         E_pred = res[:, 0]
 
         _, p_pred, ref_pt_pred = self.AvgHits.predict(x_global_features, graphs_new)
-        p_pred = (p_pred / torch.norm(p_pred, dim=1).unsqueeze(1)).clone()
+        p_norm = torch.clamp(torch.norm(p_pred, dim=1, keepdim=True), min=1e-8)
+        p_pred = (p_pred / p_norm).clone()
         return E_pred, p_pred, pid_pred, ref_pt_pred
 
     @staticmethod

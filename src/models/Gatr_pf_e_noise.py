@@ -143,9 +143,16 @@ class ExampleWrapper(L.LightningModule):
                 batch_g, y, result, self.stats, fixed
             )
             loss = loss_EC + loss_neutral_pid + loss_charged_pid
+            if torch.isnan(loss) or torch.isinf(loss):
+                loss = torch.tensor(0.0, device=loss.device, requires_grad=True)
 
         if self.trainer.is_global_zero:
             log_losses_wandb(True, batch_idx, 0, losses, loss)
+        self.log("train_loss_step", loss.item(), prog_bar=True, on_step=True, on_epoch=False)
+        if self.args.correction:
+            self.log("loss_EC", loss_EC.item() if hasattr(loss_EC, 'item') else 0, on_step=True, on_epoch=False)
+            self.log("loss_neutral_pid", loss_neutral_pid.item() if hasattr(loss_neutral_pid, 'item') else 0, on_step=True, on_epoch=False)
+            self.log("loss_charged_pid", loss_charged_pid.item() if hasattr(loss_charged_pid, 'item') else 0, on_step=True, on_epoch=False)
         self.loss_final = loss.item() + self.loss_final
         self.number_b = self.number_b + 1
         del model_output

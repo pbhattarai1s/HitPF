@@ -4,7 +4,11 @@ The model is called after object condensation clustering to correct
 reconstructed energies and predict particle IDs.
 """
 import numpy as np
-import wandb
+try:
+    import wandb
+    _wandb_available = wandb.run is not None
+except Exception:
+    _wandb_available = False
 import torch
 from torch.nn import CrossEntropyLoss
 from torch_scatter import scatter_add, scatter_mean
@@ -218,7 +222,7 @@ class EnergyCorrection:
         ybatch = e_true_neutrals[in_distribution]
 
         loss_EC_neutrals = criterion_E_cor(ypred.flatten(), ybatch.flatten()) if len(ypred) > 0 else 0
-        wandb.log({"loss_EC_neutrals": loss_EC_neutrals})
+        if _wandb_available: wandb.log({"loss_EC_neutrals": loss_EC_neutrals})
 
         loss_neutral_pid = 0
         loss_charged_pid = 0
@@ -231,7 +235,7 @@ class EnergyCorrection:
                 charged_PID_pred, charged_PID_true_onehot,
                 e_true[dic_e_cor["charged_idx"]], mask_charged, fixed, "charged",
             )
-            wandb.log({"loss_charged_pid": loss_charged_pid})
+            if _wandb_available: wandb.log({"loss_charged_pid": loss_charged_pid})
 
         if len(self.pids_neutral):
             neutral_PID_pred, neutral_PID_true_onehot, mask_neutral = obtain_PID_neutral(
@@ -241,7 +245,7 @@ class EnergyCorrection:
                 neutral_PID_pred, neutral_PID_true_onehot,
                 e_true, mask_neutral, fixed, "neutral",
             )
-            wandb.log({"loss_neutral_pid": loss_neutral_pid})
+            if _wandb_available: wandb.log({"loss_neutral_pid": loss_neutral_pid})
 
         return loss_EC_neutrals, 0, loss_neutral_pid, loss_charged_pid
 

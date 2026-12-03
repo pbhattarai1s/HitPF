@@ -5,7 +5,7 @@ import sys
 import glob
 import torch
 import lightning as L
-from lightning.pytorch.loggers import WandbLogger
+from lightning.pytorch.loggers import WandbLogger, CSVLogger
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "../"))
 
@@ -55,6 +55,7 @@ def build_trainer(args, gpus, logger, training=True):
         strategy=strategy,
         limit_train_batches=args.train_batches if training else None,
         limit_val_batches=5 if training else None,
+        gradient_clip_val=1.0,
     )
 
 
@@ -92,13 +93,15 @@ def main():
     # --------------------------------------------------
     # Logger
     # --------------------------------------------------
+    csv_logger = CSVLogger(save_dir=args.model_prefix, name="csv_logs")
     wandb_logger = setup_wandb(args)
+    loggers = [wandb_logger, csv_logger]
 
     # --------------------------------------------------
     # Training
     # --------------------------------------------------
     if training_mode:
-        trainer = build_trainer(args, gpus, wandb_logger, training=True)
+        trainer = build_trainer(args, gpus, loggers, training=True)
         args.local_rank = trainer.global_rank
 
         trainer.fit(
@@ -114,7 +117,7 @@ def main():
         if args.load_model_weights:
             model = load_test_model(args, dev)
 
-        trainer = build_trainer(args, gpus, wandb_logger, training=False)
+        trainer = build_trainer(args, gpus, loggers, training=False)
 
         for name, get_test_loader in test_loaders.items():
             test_loader = get_test_loader()

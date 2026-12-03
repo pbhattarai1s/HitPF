@@ -45,9 +45,10 @@ def get_post_clustering_features(graphs_new, sum_e):
     num_hits = graphs_new.batch_num_nodes()
     # print shapes of the below things
 
+    safe_sum_e = torch.clamp(sum_e, min=1e-8)
     return torch.nan_to_num(
-        torch.stack([per_graph_e_hits_ecal / sum_e,
-                        per_graph_e_hits_hcal / sum_e,
+        torch.stack([per_graph_e_hits_ecal / safe_sum_e,
+                        per_graph_e_hits_hcal / safe_sum_e,
                         num_hits, track_p,
                         per_graph_e_hits_ecal_dispersion,
                         per_graph_e_hits_hcal_dispersion,

@@ -12,7 +12,10 @@ import dgl
 import torch
 import pandas as pd
 import numpy as np
-import wandb
+try:
+    import wandb
+except ImportError:
+    wandb = None
 
 from src.layers.clustering import (
     local_density_energy,
@@ -63,12 +66,13 @@ def log_efficiency(df, pandora=False, clustering=False):
     eff = np.sum(~np.isnan(df["pred_showers_E"][mask].values)) / len(
         df["pred_showers_E"][mask].values
     )
-    if pandora:
-        wandb.log({"efficiency validation pandora": eff})
-    elif clustering:
-        wandb.log({"efficiency validation clustering": eff})
-    else:
-        wandb.log({"efficiency validation": eff})
+    if wandb is not None and wandb.run is not None:
+        if pandora:
+            wandb.log({"efficiency validation pandora": eff})
+        elif clustering:
+            wandb.log({"efficiency validation clustering": eff})
+        else:
+            wandb.log({"efficiency validation": eff})
 
 
 def _make_save_path(path_save, local_rank, step, epoch, suffix=""):

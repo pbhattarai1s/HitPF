@@ -1,4 +1,7 @@
-import wandb
+try:
+    import wandb
+except ImportError:
+    wandb = None
 import numpy as np
 import torch
 from sklearn.metrics import roc_curve, roc_auc_score
@@ -18,7 +21,7 @@ def log_losses_wandb(
         val_ = " val"
     else:
         val_ = ""
-    if logwandb and ((num_batches - 1) % 10) == 0 and local_rank == 0:
+    if logwandb and ((num_batches - 1) % 10) == 0 and local_rank == 0 and wandb is not None and wandb.run is not None:
         wandb.log(
             {
                 "loss" + val_ + " regression": loss,
